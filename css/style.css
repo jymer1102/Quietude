@@ -1,23 +1,25 @@
 :root {
+  /* ===== ACCENT COLOR: change it here ===== */
+  --accent: #4faafe;
+
+  --accent-hi: color-mix(in srgb, var(--accent) 80%, white);
+  --accent-glow: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-text: #0b2239; /* text on highlighted numbers */
+  --active-accent: var(--accent);
+  --active-glow: var(--accent-glow);
+
   --bg:#E5E2DB; --btn-hi:#ECE9E2; --btn-lo:#DDDAD2;
   --sh-light:rgba(255,255,255,.82); --sh-light-zero:rgba(255,255,255,0);
   --sh-dark:rgba(168,163,153,.52); --sh-dark-zero:rgba(168,163,153,0);
   --text-primary:#3B3A37; --text-secondary:#7A7770; --text-muted:#96928A;
-  --accent-focus:#6E9475; --accent-focus-hi:#85AC8C; --accent-focus-glow:rgba(110,148,117,.30);
-  --accent-short:#C47D63; --accent-short-hi:#D89278; --accent-short-glow:rgba(196,125,99,.30);
-  --accent-long:#6A89A7; --accent-long-hi:#82A1BF; --accent-long-glow:rgba(106,137,167,.30);
   --ring-track:rgba(168,163,153,.24); --tick-minor:rgba(122,119,112,.22);
   --tick-major:rgba(59,58,55,.42); --tip-fill:#FAF8F5;
-  --active-accent:var(--accent-focus); --active-accent-hi:var(--accent-focus-hi); --active-glow:var(--accent-focus-glow);
   --dial-size:clamp(232px,68vw,300px);
 }
 :root[data-theme="dark"] {
   --bg:#24272C; --btn-hi:#2A2E34; --btn-lo:#1F2227;
   --sh-light:rgba(255,255,255,.055); --sh-dark:rgba(10,12,15,.68); --sh-dark-zero:rgba(10,12,15,0);
   --text-primary:#E6E4DF; --text-secondary:#8E929B; --text-muted:#676B74;
-  --accent-focus:#7FA887; --accent-focus-hi:#98C1A0; --accent-focus-glow:rgba(127,168,135,.34);
-  --accent-short:#D18B71; --accent-short-hi:#E5A188; --accent-short-glow:rgba(209,139,113,.34);
-  --accent-long:#7C9DBC; --accent-long-hi:#96B7D6; --accent-long-glow:rgba(124,157,188,.34);
   --ring-track:rgba(10,12,15,.50); --tick-minor:rgba(142,146,155,.18);
   --tick-major:rgba(230,228,223,.38); --tip-fill:#E6E4DF;
 }
@@ -83,14 +85,19 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
 .stepper-unit-label { font-size:11.5px; font-weight:700; letter-spacing:.14em; color:var(--text-secondary); user-select:none; }
 .capsules-grid { display:grid; gap:8px; width:100%; }
 .capsule-track { height:11px; min-width:12px; border-radius:999px; overflow:hidden; box-shadow:inset 2.5px 2.5px 5.5px var(--sh-dark),inset -2.5px -2.5px 5.5px var(--sh-light); }
-.capsule-fill { height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,var(--accent-focus),var(--accent-focus-hi)); box-shadow:0 0 8px var(--accent-focus-glow); }
+.capsule-fill { height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,var(--accent),var(--accent-hi)); box-shadow:0 0 8px var(--accent-glow); }
 
+#ringStopStart { stop-color:var(--accent); }
+#ringStopEnd { stop-color:var(--accent-hi); }
+.dial-input { caret-color:var(--accent); }
+.dial-input::selection { background:var(--accent); color:var(--accent-text); }
 .app-shell { width:100%; max-width:480px; min-height:100dvh; margin:0 auto; padding:14px 16px 20px; display:flex; flex-direction:column; gap:16px; }
 .top-bar { display:flex; align-items:center; justify-content:flex-end; gap:14px; }
 .workspace { width:100%; display:flex; flex-direction:column; align-items:center; gap:18px; margin:auto 0; }
 .left-dial-pane { width:100%; display:flex; justify-content:center; }
 .right-controls-pane { width:100%; display:flex; flex-direction:column; gap:16px; }
 .modes-grid,.presets-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; width:100%; }
+
 @media (min-width:460px) { .presets-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 .transport-row { display:flex; align-items:center; justify-content:center; gap:18px; padding:2px 0; }
 .tracker-card { padding:15px 16px; display:flex; flex-direction:column; gap:12px; }
