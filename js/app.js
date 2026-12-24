@@ -1,0 +1,564 @@
+(function () {
+  'use strict';
+
+  const CFG_KEY = 'neumorphic_focus_cfg_v5';
+  const TRK_KEY = 'neumorphic_focus_trk_v5';
+  const C = 160, R = 122, CIRC = 2 * Math.PI * R;
+  const MAX_SECS = 180 * 60 + 59;
+  const TRAVEL = 36;
+  const MODES = {
+    focus:      { run: 'FOCUSING', name: 'Focus',       light: ['#6E9475', '#85AC8C'], dark: ['#7FA887', '#98C1A0'] },
+    shortBreak: { run: 'BREAK',    name: 'Short Break', light: ['#C47D63', '#D89278'], dark: ['#D18B71', '#E5A188'] },
+    longBreak:  { run: 'BREAK',    name: 'Long Break',  light: ['#6A89A7', '#82A1BF'], dark: ['#7C9DBC', '#96B7D6'] }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const slider = $('themeSlider');
+  const minInput = $('minInput');
+  const secInput = $('secInput');
+  const startBtn = $('startPauseBtn');
+  const capsules = $('capsulesBar');
+  const modeBtns = [...document.querySelectorAll('.mode-btn')];
+  const presetBtns = [...document.querySelectorAll('.preset-btn')];
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  const state = {
+    mode: 'focus',
+    durations: { focus: 1500, shortBreak: 300, longBreak: 900 },
+    totalMs: 1500000,
+    remainingMs: 1500000,
+    isRunning: false,
+    runStatus: 'READY',
+    muted: false,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    goal: 4,
+    date: todayKey(),
+    focusedMs: 0,
+    sessions: 0
+  };
+
+  let endTime = 0, lastFrame = 0, shownRatio = 1, saveAccum = 0;
+  let fills = [];
+
+  /* ---------- storage ---------- */
+  function load() {
+    try {
+      const cfg = JSON.parse(localStorage.getItem(CFG_KEY));
+      if (cfg) {
+        Object.keys(state.durations).forEach((k) => {
+          const v = Number(cfg.durations && cfg.durations[k]);
+          if (v >= 1 && v <= MAX_SECS) state.durations[k] = Math.round(v);
+        });
+        state.muted = !!cfg.muted;
+        if (cfg.theme === 'dark' || cfg.theme === 'light') state.theme = cfg.theme;
+        if (Number.isFinite(cfg.sessionGoal)) state.goal = Math.max(1, Math.min(12, cfg.sessionGoal));
+      }
+      const trk = JSON.parse(localStorage.getItem(TRK_KEY));
+      if (trk && trk.date === state.date) {
+        state.focusedMs = Number(trk.focusedMs) || 0;
+        state.sessions = Number(trk.completedSessions) || 0;
+      }
+    } catch (_) {}
+    state.totalMs = state.remainingMs = state.durations.focus * 1000;
+  }
+
+  function saveConfig() {
+    try {
+      localStorage.setItem(CFG_KEY, JSON.stringify({
+        durations: state.durations, muted: state.muted,
+        theme: state.theme, sessionGoal: state.goal
+      }));
+    } catch (_) {}
+  }
+
+  function rollDay() {
+    if (state.date === todayKey()) return;
+    state.date = todayKey();
+    state.focusedMs = 0;
+    state.sessions = 0;
+  }
+
+  function saveTracker() {
+    rollDay();
+    try {
+      localStorage.setItem(TRK_KEY, JSON.stringify({
+        date: state.date, focusedMs: Math.round(state.focusedMs), completedSessions: state.sessions
+      }));
+    } catch (_) {}
+  }
+
+  function announce(msg) {
+    const el = $('srAnnouncer');
+    el.textContent = '';
+    setTimeout(() => { el.textContent = msg; }, 30);
+  }
+
+  /* ---------- audio ---------- */
+  let audioCtx = null, master = null, melodyBus = null;
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        master = audioCtx.createDynamicsCompressor();
+        master.connect(audioCtx.destination);
+      }
+      if (audioCtx.state !== 'running') audioCtx.resume();
+    } catch (_) {}
+  }
+
+  function bell(freq, delay, dur, peak, out = master) {
+    if (!audioCtx || !out) return;
+    const t = audioCtx.currentTime + 0.03 + delay;
+    [[1, peak], [2, peak * 0.12]].forEach(([mult, level]) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq * mult;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(level, t + 0.06);
+      gain.gain.setTargetAtTime(0, t + 0.06, dur / 5);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t);
+      osc.stop(t + dur * 1.5);
+    });
+  }
+
+  function click() {
+    if (state.muted) return;
+    unlockAudio();
+    bell(190, 0, 0.08, 0.07);
+  }
+
+  function melody() {
+    if (state.muted) return;
+    unlockAudio();
+    if (!audioCtx) return;
+    melodyBus = audioCtx.createGain();
+    melodyBus.connect(master);
+    [[523.25, 0], [659.25, 0.28], [783.99, 0.56], [1046.5, 0.84],
+     [659.25, 1.5], [783.99, 1.5], [1046.5, 1.5]]
+      .forEach(([f, d]) => bell(f, d, 1.6, 0.18, melodyBus));
+  }
+
+  /* ---------- theme ---------- */
+  const knob = { p: 0, target: 0, vel: 0, id: null, x: 0, start: 0, moved: false };
+
+  function syncAttributes() {
+    root.dataset.theme = state.theme;
+    root.dataset.mode = state.mode;
+    slider.setAttribute('aria-checked', state.theme === 'dark');
+    const [a, b] = MODES[state.mode][state.theme];
+    $('ringStopStart').setAttribute('stop-color', a);
+    $('ringStopEnd').setAttribute('stop-color', b);
+  }
+
+  function drawKnob() {
+    const p = knob.p;
+    $('themeKnob').style.transform = `translateX(${p * TRAVEL}px)`;
+    $('knobSun').style.opacity = 1 - p;
+    $('knobSun').style.transform = `rotate(${p * 85}deg)`;
+    $('knobMoon').style.opacity = p;
+    $('knobMoon').style.transform = `rotate(${(p - 1) * 85}deg)`;
+  }
+
+  function setTheme(theme) {
+    knob.target = theme === 'dark' ? 1 : 0;
+    if (theme === state.theme) return;
+    state.theme = theme;
+    syncAttributes();
+    saveConfig();
+    click();
+    announce(`${theme === 'dark' ? 'Dark' : 'Light'} mode enabled.`);
+  }
+
+  const toggleTheme = () => setTheme(state.theme === 'dark' ? 'light' : 'dark');
+
+  slider.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    unlockAudio();
+    slider.setPointerCapture(e.pointerId);
+    Object.assign(knob, { id: e.pointerId, x: e.clientX, start: knob.p, moved: false, vel: 0 });
+    slider.classList.add('is-dragging');
+  });
+
+  slider.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== knob.id) return;
+    const dx = e.clientX - knob.x;
+    if (Math.abs(dx) >= 5) knob.moved = true;
+    if (!knob.moved) return;
+    knob.p = Math.max(0, Math.min(1, knob.start + dx / TRAVEL));
+    drawKnob();
+  });
+
+  function endDrag(e) {
+    if (e.pointerId !== knob.id) return;
+    knob.id = null;
+    slider.classList.remove('is-dragging');
+    if (e.type === 'pointercancel') return;
+    if (knob.moved) setTheme(knob.p >= 0.5 ? 'dark' : 'light');
+    else toggleTheme();
+  }
+  slider.addEventListener('pointerup', endDrag);
+  slider.addEventListener('pointercancel', endDrag);
+  slider.addEventListener('click', (e) => { if (e.detail === 0) toggleTheme(); });
+  slider.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); setTheme('light'); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); setTheme('dark'); }
+  });
+
+  /* ---------- rendering ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const secsLeft = () => Math.ceil(state.remainingMs / 1000);
+  const clock = (s) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+
+  function buildTicks() {
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const a = (i * 6 - 90) * Math.PI / 180;
+      const outer = major ? 137.8 : 135.5;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', C + 132.5 * Math.cos(a));
+      line.setAttribute('y1', C + 132.5 * Math.sin(a));
+      line.setAttribute('x2', C + outer * Math.cos(a));
+      line.setAttribute('y2', C + outer * Math.sin(a));
+      line.setAttribute('stroke', major ? 'var(--tick-major)' : 'var(--tick-minor)');
+      $('dialTicksGroup').appendChild(line);
+    }
+  }
+
+  function drawRing(ratio) {
+    const r = Math.max(0, Math.min(1, ratio));
+    const vis = r > 0.001 ? 'visible' : 'hidden';
+    [$('ringMainArc'), $('ringGlowArc')].forEach((arc) => {
+      arc.style.strokeDasharray = CIRC;
+      arc.style.strokeDashoffset = CIRC * (1 - r);
+      arc.style.visibility = vis;
+    });
+    const a = (r * 360 - 90) * Math.PI / 180;
+    [$('ringTipHalo'), $('ringTipBead')].forEach((dot) => {
+      dot.setAttribute('cx', C + R * Math.cos(a));
+      dot.setAttribute('cy', C + R * Math.sin(a));
+    });
+    $('ringTipGroup').style.visibility = vis;
+  }
+
+  function buildCapsules() {
+    const cols = state.goal <= 6 ? state.goal : Math.ceil(state.goal / 2);
+    capsules.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    capsules.setAttribute('aria-valuemax', state.goal);
+    capsules.innerHTML = '<div class="capsule-track"><div class="capsule-fill"></div></div>'.repeat(state.goal);
+    fills = [...capsules.querySelectorAll('.capsule-fill')];
+  }
+
+  function renderTracker() {
+    rollDay();
+    const { goal, sessions, mode, isRunning, runStatus } = state;
+    const inCycle = sessions % goal;
+    const peak = sessions > 0 && inCycle === 0 && (runStatus === 'COMPLETE' || mode === 'longBreak');
+    const done = 1 - state.remainingMs / state.totalMs;
+    const active = mode === 'focus' && (isRunning || runStatus === 'PAUSED');
+
+    fills.forEach((el, i) => {
+      el.dataset.target = peak || i < inCycle ? 100 : (i === inCycle && active ? done * 100 : 0);
+    });
+    capsules.setAttribute('aria-valuenow', peak ? goal : inCycle);
+    $('sessionsCountPill').textContent = `${sessions} / ${goal}`;
+    const f = Math.floor(state.focusedMs / 1000);
+    $('focusedReadout').textContent = f >= 3600
+      ? `${Math.floor(f / 3600)}h ${pad(Math.floor(f % 3600 / 60))}m`
+      : `${Math.floor(f / 60)}m ${pad(f % 60)}s`;
+    $('trackerLed').classList.toggle('is-lit', isRunning);
+    $('cycleStatusReadout').textContent =
+      isRunning && mode === 'focus' ? `Session ${inCycle + 1} · ${Math.floor(done * 100)}%`
+      : isRunning ? `${MODES[mode].name} active`
+      : peak ? 'Goal reached!'
+      : `${goal - inCycle} to Long Break`;
+  }
+
+  function renderDial() {
+    const s = secsLeft();
+    const m = pad(Math.floor(s / 60));
+    if (document.activeElement !== minInput) {
+      minInput.value = m;
+      minInput.classList.toggle('minutes-wide', m.length > 2);
+    }
+    if (document.activeElement !== secInput) secInput.value = pad(s % 60);
+    $('targetLabel').textContent = `Target ${clock(Math.round(state.totalMs / 1000))}`;
+
+    const lit = state.isRunning || state.runStatus === 'COMPLETE';
+    $('statusText').textContent = state.isRunning ? MODES[state.mode].run : state.runStatus;
+    $('statusBadge').classList.toggle('is-active', lit);
+    $('statusLed').classList.toggle('is-lit', lit);
+    document.title = state.isRunning ? `${clock(s)} · ${MODES[state.mode].name}` : 'Focus Timer';
+  }
+
+  function render() {
+    syncAttributes();
+    modeBtns.forEach((btn) => {
+      const on = btn.dataset.mode === state.mode;
+      btn.classList.toggle('is-latched', on);
+      btn.setAttribute('aria-selected', on);
+      btn.tabIndex = on ? 0 : -1;
+      btn.querySelector('.mode-dot').classList.toggle('is-lit', on);
+    });
+    presetBtns.forEach((btn) => {
+      btn.classList.toggle('is-latched', !state.isRunning && Number(btn.dataset.secs) * 1000 === state.totalMs);
+    });
+
+    startBtn.classList.toggle('is-latched', state.isRunning);
+    $('iconPlay').style.display = state.isRunning ? 'none' : 'block';
+    $('iconPause').style.display = state.isRunning ? 'block' : 'none';
+    const label = state.isRunning ? 'Pause' : state.runStatus === 'PAUSED' ? 'Resume' : 'Start';
+    $('startPauseText').textContent = label;
+    startBtn.setAttribute('aria-label', `${label} timer`);
+
+    $('muteBtn').classList.toggle('is-latched', state.muted);
+    $('muteBtn').setAttribute('aria-pressed', state.muted);
+    $('iconSpeakerOn').style.display = state.muted ? 'none' : 'block';
+    $('iconSpeakerOff').style.display = state.muted ? 'block' : 'none';
+
+    renderDial();
+    renderTracker();
+  }
+
+  /* ---------- timer ---------- */
+  function tick() {
+    if (!state.isRunning) return;
+    const left = Math.max(0, endTime - Date.now());
+    const used = Math.max(0, state.remainingMs - left);
+    state.remainingMs = left;
+    if (state.mode === 'focus') {
+      state.focusedMs += used;
+      saveAccum += used;
+      if (saveAccum >= 1000) { saveAccum = 0; saveTracker(); }
+    }
+    renderDial();
+    renderTracker();
+    if (left <= 0) complete();
+  }
+
+  function complete() {
+    state.isRunning = false;
+    state.runStatus = 'COMPLETE';
+    if (state.mode === 'focus') state.sessions += 1;
+    saveTracker();
+    melody();
+    const dial = $('dialContainer');
+    dial.classList.remove('is-complete-pulse');
+    void dial.offsetWidth;
+    dial.classList.add('is-complete-pulse');
+    announce(`${MODES[state.mode].name} complete!`);
+    render();
+  }
+
+  function start() {
+    unlockAudio();
+    click();
+    if (state.remainingMs <= 0) state.totalMs = state.remainingMs = state.durations[state.mode] * 1000;
+    state.isRunning = true;
+    state.runStatus = 'RUNNING';
+    endTime = Date.now() + state.remainingMs;
+    render();
+    announce(`${MODES[state.mode].name} timer started.`);
+  }
+
+  function pause() {
+    tick();
+    if (!state.isRunning) return;
+    state.isRunning = false;
+    state.runStatus = 'PAUSED';
+    saveTracker();
+    render();
+  }
+
+  function reset(mode = state.mode) {
+    click();
+    state.mode = mode;
+    state.isRunning = false;
+    state.runStatus = 'READY';
+    state.totalMs = state.remainingMs = state.durations[mode] * 1000;
+    saveTracker();
+    render();
+  }
+
+  function skip() {
+    if (state.mode !== 'focus') return reset('focus');
+    const count = state.sessions + (state.runStatus === 'COMPLETE' ? 0 : 1);
+    reset(count % state.goal === 0 ? 'longBreak' : 'shortBreak');
+  }
+
+  function setSeconds(secs) {
+    const ms = Math.max(1, Math.min(MAX_SECS, secs)) * 1000;
+    if (state.isRunning || state.runStatus === 'PAUSED') {
+      state.remainingMs = ms;
+      if (ms > state.totalMs) {
+        state.totalMs = ms;
+        state.durations[state.mode] = ms / 1000;
+      }
+      endTime = Date.now() + ms;
+    } else {
+      state.runStatus = 'READY';
+      state.totalMs = state.remainingMs = ms;
+      state.durations[state.mode] = ms / 1000;
+    }
+    saveConfig();
+    render();
+  }
+
+  function step(delta) {
+    click();
+    tick();
+    setSeconds(secsLeft() + delta);
+  }
+
+  function commitInput() {
+    const m = Math.min(180, parseInt(minInput.value, 10) || 0);
+    const s = Math.min(59, parseInt(secInput.value, 10) || 0);
+    const value = m * 60 + s;
+    if (!(state.runStatus === 'COMPLETE' && value === 0) && value !== secsLeft()) setSeconds(value);
+    renderDial();
+  }
+
+  /* ---------- controls ---------- */
+  [minInput, secInput].forEach((input) => {
+    const unit = input === minInput ? 60 : 1;
+    const nudge = (dir) => { input.blur(); step(dir * unit); };
+    input.addEventListener('focus', () => {
+      if (state.isRunning) pause();
+      setTimeout(() => input.select(), 0);
+    });
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); });
+    input.addEventListener('blur', commitInput);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') input.blur();
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        nudge(e.key === 'ArrowUp' ? 1 : -1);
+        input.focus();
+      }
+    });
+    input.addEventListener('wheel', (e) => {
+      if (document.activeElement !== input) return;
+      e.preventDefault();
+      nudge(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+  });
+
+  [['minDownBtn', -60], ['minUpBtn', 60], ['secDownBtn', -1], ['secUpBtn', 1]].forEach(([id, delta]) => {
+    const btn = $(id);
+    let wait = null, repeat = null;
+    const stop = () => { clearTimeout(wait); clearInterval(repeat); };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      stop();
+      const amount = e.shiftKey ? delta * 5 : delta;
+      step(amount);
+      wait = setTimeout(() => { repeat = setInterval(() => step(amount), 80); }, 340);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => btn.addEventListener(t, stop));
+    btn.addEventListener('click', (e) => { if (e.detail === 0) step(delta); });
+  });
+
+  presetBtns.forEach((btn) => btn.addEventListener('click', () => {
+    reset();
+    setSeconds(Number(btn.dataset.secs));
+  }));
+
+  modeBtns.forEach((btn, i) => {
+    btn.addEventListener('click', () => { if (btn.dataset.mode !== state.mode) reset(btn.dataset.mode); });
+    btn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const next = modeBtns[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+      next.focus();
+      reset(next.dataset.mode);
+    });
+  });
+
+  startBtn.addEventListener('click', () => (state.isRunning ? pause() : start()));
+  $('resetBtn').addEventListener('click', () => reset());
+  $('skipBtn').addEventListener('click', skip);
+
+  $('muteBtn').addEventListener('click', () => {
+    state.muted = !state.muted;
+    saveConfig();
+    render();
+    if (state.muted) {
+      if (melodyBus) melodyBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+    } else {
+      unlockAudio();
+      bell(659.25, 0, 0.5, 0.18);
+    }
+  });
+
+  function changeGoal(delta) {
+    click();
+    state.goal = Math.max(1, Math.min(12, state.goal + delta));
+    saveConfig();
+    buildCapsules();
+    renderTracker();
+  }
+  $('goalDownBtn').addEventListener('click', () => changeGoal(-1));
+  $('goalUpBtn').addEventListener('click', () => changeGoal(1));
+  $('clearTrackerBtn').addEventListener('click', () => {
+    click();
+    state.focusedMs = 0;
+    state.sessions = 0;
+    saveTracker();
+    renderTracker();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space' && tag !== 'BUTTON') {
+      e.preventDefault();
+      state.isRunning ? pause() : start();
+    } else if (e.key.toLowerCase() === 'r') {
+      reset();
+    }
+  });
+
+  /* ---------- animation loop ---------- */
+  function frame(now) {
+    const dt = lastFrame ? Math.min(now - lastFrame, 50) : 16;
+    lastFrame = now;
+    tick();
+
+    const ease = 1 - Math.exp(-dt * 0.015);
+    shownRatio += (state.remainingMs / state.totalMs - shownRatio) * ease;
+    drawRing(shownRatio);
+
+    fills.forEach((el) => {
+      const target = Number(el.dataset.target) || 0;
+      let shown = Number(el.dataset.shown) || 0;
+      shown += (target - shown) * ease;
+      el.dataset.shown = shown;
+      el.style.width = `${shown}%`;
+    });
+
+    if (knob.id === null && knob.p !== knob.target) {
+      knob.p += (knob.target - knob.p) * ease;
+      if (Math.abs(knob.target - knob.p) < 0.002) knob.p = knob.target;
+      drawKnob();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  setInterval(tick, 250);
+  load();
+  knob.p = knob.target = state.theme === 'dark' ? 1 : 0;
+  drawKnob();
+  buildTicks();
+  buildCapsules();
+  render();
+  requestAnimationFrame(frame);
+})();
