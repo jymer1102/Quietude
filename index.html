@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="srAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="app-shell">
+    <header class="top-bar" aria-label="Audio and theme controls">
+      <button id="muteBtn" type="button" class="soft-btn btn-round-44" aria-label="Mute completion tune" aria-pressed="false" title="Toggle sound">
+        <span class="soft-btn-inner">
+          <svg id="iconSpeakerOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="iconSpeakerOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>
+          </svg>
+        </span>
+      </button>
+
+      <button id="themeSlider" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Drag or click to switch light and dark mode" class="theme-slider">
+        <span class="theme-track-guides" aria-hidden="true">
+          <svg class="theme-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="theme-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </span>
+        <span id="themeKnob" class="soft-knob" aria-hidden="true">
+          <svg id="knobSun" class="knob-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4.2"/><path d="M12 2.2v2.2M12 19.6v2.2M5.1 5.1l1.55 1.55m10.7 10.7 1.55 1.55M2.2 12h2.2m15.2 0h2.2M6.65 17.35 5.1 18.9M18.9 5.1l-1.55 1.55"/>
+          </svg>
+          <svg id="knobMoon" class="knob-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" style="opacity:0;">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </span>
+      </button>
+    </header>
+
+    <main class="workspace">
+      <section class="left-dial-pane" aria-label="Timer dial">
+        <div id="dialContainer" class="dial-container">
+          <div class="dial-outer-bezel"></div>
+          <div class="dial-recessed-channel"></div>
+
+          <svg class="dial-progress-svg" viewBox="0 0 320 320" aria-hidden="true">
+            <defs>
+              <filter id="arcSoftGlow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="4.5"/></filter>
+              <linearGradient id="ringLinearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop id="ringStopStart" offset="0%" stop-color="#6E9475"/>
+                <stop id="ringStopEnd" offset="100%" stop-color="#85AC8C"/>
+              </linearGradient>
+            </defs>
+            <g id="dialTicksGroup"></g>
+            <circle cx="160" cy="160" r="122" fill="none" stroke="var(--ring-track)" stroke-width="8.5"/>
+            <circle id="ringGlowArc" cx="160" cy="160" r="122" fill="none" stroke="url(#ringLinearGrad)" stroke-width="11" stroke-linecap="round" opacity="0.52" filter="url(#arcSoftGlow)" transform="rotate(-90 160 160)"/>
+            <circle id="ringMainArc" cx="160" cy="160" r="122" fill="none" stroke="url(#ringLinearGrad)" stroke-width="8.5" stroke-linecap="round" transform="rotate(-90 160 160)"/>
+            <g id="ringTipGroup">
+              <circle id="ringTipHalo" cx="160" cy="38" r="8" fill="url(#ringLinearGrad)" opacity="0.38" filter="url(#arcSoftGlow)"/>
+              <circle id="ringTipBead" cx="160" cy="38" r="4.8" fill="var(--tip-fill)" stroke="url(#ringLinearGrad)" stroke-width="2.5"/>
+            </g>
+          </svg>
+
+          <div class="dial-center-platter">
+            <div id="statusBadge" class="status-badge">
+              <span id="statusLed" class="soft-led"></span>
+              <span id="statusText">READY</span>
+            </div>
+            <div class="dial-time-row tabular-nums" role="group" aria-label="Timer minutes and seconds">
+              <input id="minInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="25" aria-label="Minutes (0 to 180)" class="dial-input">
+              <span class="dial-colon" aria-hidden="true">:</span>
+              <input id="secInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="00" aria-label="Seconds (00 to 59)" class="dial-input">
+            </div>
+            <span id="targetLabel" class="target-sublabel tabular-nums">Target 25:00</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="right-controls-pane" aria-label="Timer controls and session tracker">
+        <div class="modes-grid" role="tablist" aria-label="Timer modes">
+          <button type="button" role="tab" data-mode="focus" aria-selected="true" tabindex="0" class="mode-btn soft-btn btn-pill-mode is-latched">
+            <span class="soft-btn-inner"><span class="mode-dot soft-led is-lit" aria-hidden="true"></span><span>Focus</span></span>
+          </button>
+          <button type="button" role="tab" data-mode="shortBreak" aria-selected="false" tabindex="-1" class="mode-btn soft-btn btn-pill-mode">
+            <span class="soft-btn-inner"><span class="mode-dot soft-led" aria-hidden="true"></span><span>Short Break</span></span>
+          </button>
+          <button type="button" role="tab" data-mode="longBreak" aria-selected="false" tabindex="-1" class="mode-btn soft-btn btn-pill-mode">
+            <span class="soft-btn-inner"><span class="mode-dot soft-led" aria-hidden="true"></span><span>Long Break</span></span>
+          </button>
+        </div>
+
+        <div class="stepper-row" aria-label="Minute and second steppers">
+          <div class="stepper-group">
+            <button id="minDownBtn" type="button" class="soft-btn btn-round-42" aria-label="Decrease minutes by 1"><span class="soft-btn-inner">−</span></button>
+            <span class="stepper-unit-label">MIN</span>
+            <button id="minUpBtn" type="button" class="soft-btn btn-round-42" aria-label="Increase minutes by 1"><span class="soft-btn-inner">+</span></button>
+          </div>
+          <div class="stepper-group">
+            <button id="secDownBtn" type="button" class="soft-btn btn-round-42" aria-label="Decrease seconds by 1"><span class="soft-btn-inner">−</span></button>
+            <span class="stepper-unit-label">SEC</span>
+            <button id="secUpBtn" type="button" class="soft-btn btn-round-42" aria-label="Increase seconds by 1"><span class="soft-btn-inner">+</span></button>
+          </div>
+        </div>
+
+        <div class="presets-grid" role="group" aria-label="Quick time presets">
+          <button type="button" data-secs="15" class="preset-btn soft-btn btn-pill-preset tabular-nums"><span class="soft-btn-inner">0:15</span></button>
+          <button type="button" data-secs="60" class="preset-btn soft-btn btn-pill-preset tabular-nums"><span class="soft-btn-inner">1:00</span></button>
+          <button type="button" data-secs="300" class="preset-btn soft-btn btn-pill-preset tabular-nums"><span class="soft-btn-inner">5:00</span></button>
+          <button type="button" data-secs="900" class="preset-btn soft-btn btn-pill-preset tabular-nums"><span class="soft-btn-inner">15:00</span></button>
+          <button type="button" data-secs="1500" class="preset-btn soft-btn btn-pill-preset tabular-nums is-latched"><span class="soft-btn-inner">25:00</span></button>
+          <button type="button" data-secs="2700" class="preset-btn soft-btn btn-pill-preset tabular-nums"><span class="soft-btn-inner">45:00</span></button>
+        </div>
+
+        <div class="transport-row">
+          <button id="resetBtn" type="button" class="soft-btn btn-round-48" aria-label="Reset current timer">
+            <span class="soft-btn-inner"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span>
+          </button>
+          <button id="startPauseBtn" type="button" class="soft-btn soft-btn-hero btn-pill-hero" aria-label="Start timer">
+            <span class="soft-btn-inner">
+              <svg id="iconPlay" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" style="color: var(--active-accent);" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg id="iconPause" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="color: var(--active-accent); display:none;" aria-hidden="true"><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg>
+              <span id="startPauseText">Start</span>
+            </span>
+          </button>
+          <button id="skipBtn" type="button" class="soft-btn btn-round-48" aria-label="Skip to next session phase">
+            <span class="soft-btn-inner"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></span>
+          </button>
+        </div>
+
+        <section class="soft-card tracker-card" aria-label="Live focus session tracker">
+          <div class="tracker-header">
+            <div class="tracker-title-group">
+              <span id="trackerLed" class="soft-led" aria-hidden="true"></span>
+              <span style="font-size:13px; font-weight:700;">Sessions</span>
+              <span id="sessionsCountPill" class="soft-recessed-well tracker-count-pill tabular-nums">0 / 4</span>
+            </div>
+            <div class="tracker-goal-actions">
+              <button id="goalDownBtn" type="button" class="soft-btn btn-round-36" aria-label="Decrease session goal"><span class="soft-btn-inner">−</span></button>
+              <button id="goalUpBtn" type="button" class="soft-btn btn-round-36" aria-label="Increase session goal"><span class="soft-btn-inner">+</span></button>
+              <button id="clearTrackerBtn" type="button" class="soft-btn btn-pill-clear" aria-label="Clear tracked sessions and focused time"><span class="soft-btn-inner">Clear</span></button>
+            </div>
+          </div>
+          <div id="capsulesBar" class="capsules-grid" role="progressbar" aria-label="Session goal progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"></div>
+          <div class="tracker-stats-row">
+            <div class="soft-recessed-well stat-box">
+              <span style="font-size:11.5px; font-weight:600; color:var(--text-secondary);">Focused</span>
+              <span id="focusedReadout" class="tabular-nums" style="font-size:13px; font-weight:700;">0m 00s</span>
+            </div>
+            <div class="soft-recessed-well stat-box">
+              <span style="font-size:11.5px; font-weight:600; color:var(--text-secondary);">Cycle</span>
+              <span id="cycleStatusReadout" style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">4 to Long Break</span>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
