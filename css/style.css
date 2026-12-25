@@ -127,3 +127,37 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
   35% { box-shadow:0 0 0 3px var(--accent),0 0 32px var(--accent-glow); transform:scale(1.02); }
 }
 .tracker-card.is-celebrate { animation:celebrate 1.2s ease-out 2; }
+
+/* ---------- custom cursors (files live in /cursors) ---------- */
+:root {
+  --cur-arrow: url('../cursors/arrow.cur'), default;
+  --cur-pointer: url('../cursors/pointer.cur'), pointer;
+  --cur-text: url('../cursors/text-select.cur'), text;
+  --cur-move: url('../cursors/move.cur'), move;
+  --cur-busy: url('../cursors/busy.cur'), wait;
+  --cur-progress: url('../cursors/working-in-background.cur'), progress;
+  --cur-unavailable: url('../cursors/unavailable.cur'), not-allowed;
+  --cur-precision: url('../cursors/precision-select.cur'), crosshair;
+  --cur-handwriting: url('../cursors/handwriting.cur'), auto;
+  --cur-ns: url('../cursors/vertical-resize.cur'), ns-resize;
+  --cur-ew: url('../cursors/horizontal-resize.cur'), ew-resize;
+  --cur-nwse: url('../cursors/diagonal-resize-1.cur'), nwse-resize;
+  --cur-nesw: url('../cursors/diagonal-resize-2.cur'), nesw-resize;
+}
+
+/* used by the timer */
+html { cursor:var(--cur-arrow); }
+a, button, .soft-btn, .theme-slider, .theme-slider:active { cursor:var(--cur-pointer); }
+.theme-slider.is-dragging { cursor:var(--cur-move); }
+.dial-input { cursor:var(--cur-text); }
+button:disabled, [aria-disabled="true"] { cursor:var(--cur-unavailable); }
+
+/* spares: add a class to any element to use one */
+.cursor-busy { cursor:var(--cur-busy); }
+.cursor-progress { cursor:var(--cur-progress); }
+.cursor-precision { cursor:var(--cur-precision); }
+.cursor-handwriting { cursor:var(--cur-handwriting); }
+.cursor-ns { cursor:var(--cur-ns); }
+.cursor-ew { cursor:var(--cur-ew); }
+.cursor-nwse { cursor:var(--cur-nwse); }
+.cursor-nesw { cursor:var(--cur-nesw); }
