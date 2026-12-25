@@ -156,3 +156,29 @@ button:disabled, [aria-disabled="true"] { cursor:var(--cur-unavailable); }
 .cursor-ew { cursor:var(--cur-ew); }
 .cursor-nwse { cursor:var(--cur-nwse); }
 .cursor-nesw { cursor:var(--cur-nesw); }
+
+/* ---------- footer links ---------- */
+.site-footer { display:flex; justify-content:center; flex-wrap:wrap; gap:18px; font-size:11.5px; font-weight:600; }
+.site-footer a { color:var(--text-secondary); text-decoration:none; }
+.site-footer a:hover,.site-footer a:focus-visible { color:var(--accent); }
+
+/* ---------- cookie banner ---------- */
+.cookie-banner { position:fixed; z-index:100; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom,0px)); width:min(440px,calc(100% - 24px)); max-height:calc(100% - 24px); overflow:auto; padding:12px 14px; display:flex; align-items:center; gap:14px; font-size:12.5px; line-height:1.45; }
+.cookie-banner p { margin:0; flex:1; }
+.cookie-banner a,.legal-card a { color:var(--text-primary); text-decoration-color:var(--accent); text-decoration-thickness:2px; text-underline-offset:3px; }
+.cookie-ok { flex-shrink:0; min-height:40px; padding:0 18px; border-radius:999px; font-size:13px; }
+
+/* ---------- legal pages (these scroll, unlike the timer) ---------- */
+html:has(body.legal-page) { height:auto; min-height:100%; overflow:auto; }
+body.legal-page { position:static; height:auto; overflow:visible; }
+.legal-wrap { max-width:680px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(110px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:24px; }
+.legal-nav { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.legal-link { min-height:42px; padding:0 14px; border-radius:999px; font-size:13px; text-decoration:none; }
+.legal-link[aria-current="page"] { background:var(--bg); box-shadow:inset 5px 5px 11px var(--sh-dark),inset -5px -5px 11px var(--sh-light); color:var(--accent); }
+.legal-card { padding:26px 24px; line-height:1.65; font-size:14.5px; overflow-wrap:anywhere; }
+.legal-card h1,.legal-card h2 { font-family:'Plus Jakarta Sans','Inter',sans-serif; line-height:1.25; }
+.legal-card h1 { margin:0; font-size:26px; }
+.legal-card h2 { margin:24px 0 6px; font-size:16px; }
+.legal-card p { margin:0 0 8px; }
+.legal-card ul { margin:0; padding-left:20px; }
+.legal-date { color:var(--text-secondary); font-size:12.5px; }
