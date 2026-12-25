@@ -137,7 +137,7 @@
     bell(190, 0, 0.08, 0.07);
   }
 
-  function melody() {
+  function melody(reward = false) {
     if (state.muted) return;
     unlockAudio();
     if (!audioCtx) return;
@@ -146,6 +146,8 @@
     [[523.25, 0], [659.25, 0.28], [783.99, 0.56], [1046.5, 0.84],
      [659.25, 1.5], [783.99, 1.5], [1046.5, 1.5]]
       .forEach(([f, d]) => bell(f, d, 1.6, 0.18, melodyBus));
+    if (reward) [[1318.5, 2.2], [1568, 2.4], [2093, 2.6]]
+      .forEach(([f, d]) => bell(f, d, 1.4, 0.12, melodyBus));
   }
 
   /* ---------- theme ---------- */
@@ -157,6 +159,9 @@
     slider.setAttribute('aria-checked', state.theme === 'dark');
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim();
+    const icon = $('favicon');
+    const href = `icons/Quietude_logo_circle_${state.theme}.png`;
+    if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
   }
 
   function drawKnob() {
@@ -258,29 +263,40 @@
     fills = [...capsules.querySelectorAll('.capsule-fill')];
   }
 
+  // Long break after every full set of `goal` sessions, otherwise a short one.
+  const setDone = () => state.sessions > 0 && state.sessions % state.goal === 0;
+  function nextMode() {
+    if (state.mode !== 'focus') return 'focus';
+    return setDone() ? 'longBreak' : 'shortBreak';
+  }
+
   function renderTracker() {
     rollDay();
     const { goal, sessions, mode, isRunning, runStatus } = state;
-    const inCycle = sessions % goal;
-    const peak = sessions > 0 && inCycle === 0 && (runStatus === 'COMPLETE' || mode === 'longBreak');
     const done = 1 - state.remainingMs / state.totalMs;
     const active = mode === 'focus' && (isRunning || runStatus === 'PAUSED');
+    const bonus = Math.max(0, sessions - goal);
 
     fills.forEach((el, i) => {
-      el.dataset.target = peak || i < inCycle ? 100 : (i === inCycle && active ? done * 100 : 0);
+      el.dataset.target = i < sessions ? 100 : (i === sessions && active ? done * 100 : 0);
+      el.classList.toggle('is-bonus', i < bonus);
     });
-    capsules.setAttribute('aria-valuenow', peak ? goal : inCycle);
-    $('sessionsCountPill').textContent = `${sessions} / ${goal}`;
+    capsules.setAttribute('aria-valuenow', Math.min(sessions, goal));
+    const pill = $('sessionsCountPill');
+    pill.textContent = `${sessions} / ${goal}`;
+    pill.classList.toggle('is-reached', sessions >= goal);
     const f = Math.floor(state.focusedMs / 1000);
     $('focusedReadout').textContent = f >= 3600
       ? `${Math.floor(f / 3600)}h ${pad(Math.floor(f % 3600 / 60))}m`
       : `${Math.floor(f / 60)}m ${pad(f % 60)}s`;
-    $('trackerLed').classList.toggle('is-lit', isRunning);
+    $('trackerLed').classList.toggle('is-lit', isRunning || sessions >= goal);
     $('cycleStatusReadout').textContent =
-      isRunning && mode === 'focus' ? `Session ${inCycle + 1} · ${Math.floor(done * 100)}%`
+      isRunning && mode === 'focus'
+        ? `${sessions >= goal ? `Bonus ${bonus + 1}` : `Session ${sessions + 1}`} · ${Math.floor(done * 100)}%`
       : isRunning ? `${MODES[mode].name} active`
-      : peak ? 'Goal reached!'
-      : `${goal - inCycle} to Long Break`;
+      : bonus ? `+${bonus} bonus ✦`
+      : sessions === goal ? 'Goal reached ✦'
+      : `${goal - sessions} to go`;
   }
 
   function renderDial() {
@@ -316,9 +332,12 @@
     startBtn.classList.toggle('is-latched', state.isRunning);
     $('iconPlay').style.display = state.isRunning ? 'none' : 'block';
     $('iconPause').style.display = state.isRunning ? 'block' : 'none';
-    const label = state.isRunning ? 'Pause' : state.runStatus === 'PAUSED' ? 'Resume' : 'Start';
+    const label = state.isRunning ? 'Pause'
+      : state.runStatus === 'PAUSED' ? 'Resume'
+      : state.runStatus === 'COMPLETE' ? { focus: 'Start Focus', shortBreak: 'Start Break', longBreak: 'Long Break' }[nextMode()]
+      : 'Start';
     $('startPauseText').textContent = label;
-    startBtn.setAttribute('aria-label', `${label} timer`);
+    startBtn.setAttribute('aria-label', label);
 
     $('muteBtn').classList.toggle('is-latched', state.muted);
     $('muteBtn').setAttribute('aria-pressed', state.muted);
@@ -345,16 +364,21 @@
     if (left <= 0) complete();
   }
 
+  function pulse(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
   function complete() {
     state.isRunning = false;
     state.runStatus = 'COMPLETE';
     if (state.mode === 'focus') state.sessions += 1;
     saveTracker();
-    melody();
-    const dial = $('dialContainer');
-    dial.classList.remove('is-complete-pulse');
-    void dial.offsetWidth;
-    dial.classList.add('is-complete-pulse');
+    const reward = state.mode === 'focus' && setDone();
+    melody(reward);
+    pulse($('dialContainer'), 'is-complete-pulse');
+    if (reward) pulse(document.querySelector('.tracker-card'), 'is-celebrate');
     announce(`${MODES[state.mode].name} complete!`);
     render();
   }
@@ -362,6 +386,10 @@
   function start() {
     unlockAudio();
     click();
+    if (state.runStatus === 'COMPLETE') {
+      state.mode = nextMode();
+      state.totalMs = state.remainingMs = state.durations[state.mode] * 1000;
+    }
     if (state.remainingMs <= 0) state.totalMs = state.remainingMs = state.durations[state.mode] * 1000;
     state.isRunning = true;
     state.runStatus = 'RUNNING';
@@ -389,10 +417,10 @@
     render();
   }
 
+  // Skipping an unfinished focus session earns no credit.
   function skip() {
     if (state.mode !== 'focus') return reset('focus');
-    const count = state.sessions + (state.runStatus === 'COMPLETE' ? 0 : 1);
-    reset(count % state.goal === 0 ? 'longBreak' : 'shortBreak');
+    reset(state.runStatus === 'COMPLETE' ? nextMode() : 'shortBreak');
   }
 
   function setSeconds(secs) {
