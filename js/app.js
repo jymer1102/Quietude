@@ -45,6 +45,7 @@
 
   let endTime = 0, lastFrame = 0, shownRatio = 1, saveAccum = 0;
   let fills = [];
+  let fitScale = 1;
 
   /* ---------- storage ---------- */
   function load() {
@@ -196,7 +197,7 @@
 
   slider.addEventListener('pointermove', (e) => {
     if (e.pointerId !== knob.id) return;
-    const dx = e.clientX - knob.x;
+    const dx = (e.clientX - knob.x) / fitScale; // screen px -> design px
     if (Math.abs(dx) >= 5) knob.moved = true;
     if (!knob.moved) return;
     knob.p = Math.max(0, Math.min(1, knob.start + dx / TRAVEL));
@@ -533,6 +534,7 @@
     saveConfig();
     buildCapsules();
     renderTracker();
+    fitScreen(); // more than 6 sessions adds a second row
   }
   $('goalDownBtn').addEventListener('click', () => changeGoal(-1));
   $('goalUpBtn').addEventListener('click', () => changeGoal(1));
@@ -554,6 +556,43 @@
       reset();
     }
   });
+
+  /* ---------- fit to screen (no scrolling on any ratio) ---------- */
+  const shell = document.querySelector('.app-shell');
+  const LAYOUTS = ['tall', 'wide', 'strip'];
+
+  function fitScreen() {
+    const availW = document.body.clientWidth;
+    const availH = document.body.clientHeight;
+    if (!availW || !availH) return;
+
+    // Try each layout at its natural size and keep the one that can be drawn largest.
+    shell.style.width = shell.style.height = '';
+    let best = null;
+    LAYOUTS.forEach((name) => {
+      shell.dataset.layout = name;
+      const w = shell.offsetWidth, h = shell.offsetHeight;
+      const scale = Math.min(availW / w, availH / h);
+      if (!best || scale > best.scale) best = { name, scale, w, h };
+    });
+
+    shell.dataset.layout = best.name;
+    fitScale = best.scale;
+    // Use a little of any spare room for breathing space between sections.
+    shell.style.width = `${Math.min(availW / fitScale, best.w * 1.08)}px`;
+    shell.style.height = `${Math.min(availH / fitScale, best.h * 1.15)}px`;
+    shell.style.setProperty('--fit', fitScale);
+  }
+
+  // An on-screen keyboard shrinks the page; don't shrink the whole app while typing.
+  let lastWidth = 0;
+  window.addEventListener('resize', () => {
+    const typing = document.activeElement === minInput || document.activeElement === secInput;
+    if (typing && window.innerWidth === lastWidth && matchMedia('(pointer: coarse)').matches) return;
+    lastWidth = window.innerWidth;
+    fitScreen();
+  });
+  [minInput, secInput].forEach((input) => input.addEventListener('blur', () => setTimeout(fitScreen, 250)));
 
   /* ---------- animation loop ---------- */
   function frame(now) {
@@ -588,5 +627,8 @@
   buildTicks();
   buildCapsules();
   render();
+  lastWidth = window.innerWidth;
+  fitScreen();
+  if (document.fonts) document.fonts.ready.then(fitScreen);
   requestAnimationFrame(frame);
 })();
