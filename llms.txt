@@ -1,0 +1,16 @@
+# Quietude
+
+> A soft, minimalist focus timer with breaks, session tracking and light and dark modes.
+
+Quietude is free and runs in the browser. It has no accounts. Settings and session progress are saved on the visitor's own device.
+
+## Pages
+
+- [Timer](https://quietude.jymer1102.com/): focus, short break and long break timer
+- [Privacy Policy](https://quietude.jymer1102.com/privacy.html)
+- [Cookie Policy](https://quietude.jymer1102.com/cookies.html)
+- [Terms of Use](https://quietude.jymer1102.com/terms.html)
+
+## Contact
+
+- [Contact](https://jymer1102.com/connect)
