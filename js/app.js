@@ -3,13 +3,14 @@
 
   const CFG_KEY = 'neumorphic_focus_cfg_v5';
   const TRK_KEY = 'neumorphic_focus_trk_v5';
+  const APP_NAME = 'Quietude';
   const C = 160, R = 122, CIRC = 2 * Math.PI * R;
   const MAX_SECS = 180 * 60 + 59;
   const TRAVEL = 36;
   const MODES = {
-    focus:      { run: 'FOCUSING', name: 'Focus',       light: ['#6E9475', '#85AC8C'], dark: ['#7FA887', '#98C1A0'] },
-    shortBreak: { run: 'BREAK',    name: 'Short Break', light: ['#C47D63', '#D89278'], dark: ['#D18B71', '#E5A188'] },
-    longBreak:  { run: 'BREAK',    name: 'Long Break',  light: ['#6A89A7', '#82A1BF'], dark: ['#7C9DBC', '#96B7D6'] }
+    focus:      { run: 'FOCUSING', name: 'Focus' },
+    shortBreak: { run: 'BREAK',    name: 'Short Break' },
+    longBreak:  { run: 'BREAK',    name: 'Long Break' }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -148,15 +149,14 @@
   }
 
   /* ---------- theme ---------- */
-  const knob = { p: 0, target: 0, vel: 0, id: null, x: 0, start: 0, moved: false };
+  const knob = { p: 0, target: 0, id: null, x: 0, start: 0, moved: false };
 
   function syncAttributes() {
     root.dataset.theme = state.theme;
     root.dataset.mode = state.mode;
     slider.setAttribute('aria-checked', state.theme === 'dark');
-    const [a, b] = MODES[state.mode][state.theme];
-    $('ringStopStart').setAttribute('stop-color', a);
-    $('ringStopEnd').setAttribute('stop-color', b);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   }
 
   function drawKnob() {
@@ -185,7 +185,7 @@
     e.preventDefault();
     unlockAudio();
     slider.setPointerCapture(e.pointerId);
-    Object.assign(knob, { id: e.pointerId, x: e.clientX, start: knob.p, moved: false, vel: 0 });
+    Object.assign(knob, { id: e.pointerId, x: e.clientX, start: knob.p, moved: false });
     slider.classList.add('is-dragging');
   });
 
@@ -297,7 +297,7 @@
     $('statusText').textContent = state.isRunning ? MODES[state.mode].run : state.runStatus;
     $('statusBadge').classList.toggle('is-active', lit);
     $('statusLed').classList.toggle('is-lit', lit);
-    document.title = state.isRunning ? `${clock(s)} · ${MODES[state.mode].name}` : 'Focus Timer';
+    document.title = state.isRunning ? `${clock(s)} · ${MODES[state.mode].name}` : APP_NAME;
   }
 
   function render() {
