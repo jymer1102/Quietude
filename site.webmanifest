@@ -1,0 +1,11 @@
+{
+  "name": "Quietude",
+  "short_name": "Quietude",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#24272C",
+  "theme_color": "#24272C",
+  "icons": [
+    { "src": "icons/Quietude_logo_dark.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
