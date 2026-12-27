@@ -1,8 +1,8 @@
 # Quietude
 
-> A soft, minimalist focus timer with breaks, session tracking and light and dark modes.
+> A free, calming focus timer for your browser. Set your time, take proper breaks and track your sessions in light or dark mode. No sign-up needed.
 
-Quietude is free and runs in the browser. It has no accounts. Settings and session progress are saved on the visitor's own device.
+Settings and session progress are saved on the visitor's own device.
 
 ## Pages
 
