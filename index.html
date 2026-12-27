@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quietude</title>
   <meta name="description" content="Quietude is a soft, minimalist focus timer with breaks, session tracking and light and dark modes.">
   <meta name="application-name" content="Quietude">
@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://quietude.jymer1102.com/">
 
   <link id="favicon" rel="icon" type="image/png" href="icons/Quietude_logo_circle_light.png">
-  <link rel="apple-touch-icon" href="icons/Quietude_logo_dark.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/app-180.png">
   <link rel="manifest" href="site.webmanifest">
 
   <meta property="og:type" content="website">
@@ -39,7 +39,13 @@
   <div id="srAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <div class="app-shell">
-    <header class="top-bar" aria-label="Audio and theme controls">
+    <header class="top-bar" aria-label="Help, audio and theme controls">
+      <button id="helpBtn" type="button" class="soft-btn btn-round-44" aria-label="Show tutorial" aria-haspopup="dialog" title="How Quietude works">
+        <span class="soft-btn-inner">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg>
+        </span>
+      </button>
+
       <button id="muteBtn" type="button" class="soft-btn btn-round-44" aria-label="Mute completion tune" aria-pressed="false" title="Toggle sound">
         <span class="soft-btn-inner">
           <svg id="iconSpeakerOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -161,6 +167,8 @@
           </button>
         </div>
 
+        <button id="breakBtn" type="button" class="soft-btn btn-pill-break" hidden><span class="soft-btn-inner" id="breakText">Take a short break</span></button>
+
         <section class="soft-card tracker-card" aria-label="Live focus session tracker">
           <div class="tracker-header">
             <div class="tracker-title-group">
@@ -188,16 +196,25 @@
         </section>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <a href="privacy.html">Privacy</a>
-      <a href="cookies.html">Cookies</a>
-      <a href="terms.html">Terms</a>
-      <a href="https://jymer1102.com/connect">Contact</a>
-    </footer>
   </div>
 
+  <dialog id="tourDialog" class="tour" aria-labelledby="tourTitle">
+    <div id="tourSpot" class="tour-spot" aria-hidden="true"></div>
+    <div id="tourCard" class="tour-card">
+      <div aria-live="polite" aria-atomic="true">
+        <p id="tourCount" class="tour-count tabular-nums"></p>
+        <h1 id="tourTitle" class="tour-title"></h1>
+        <p id="tourText" class="tour-text"></p>
+      </div>
+      <div class="tour-actions">
+        <button id="tourClose" type="button" class="soft-btn btn-pill-clear"><span class="soft-btn-inner">Close</span></button>
+        <button id="tourBack" type="button" class="soft-btn btn-pill-clear tour-back"><span class="soft-btn-inner">Back</span></button>
+        <button id="tourNext" type="button" class="soft-btn btn-pill-clear tour-next" autofocus><span class="soft-btn-inner" id="tourNextText">Next</span></button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="js/app.js"></script>
-  <script src="js/site.js"></script>
+  <script src="js/tour.js"></script>
 </body>
 </html>
