@@ -45,7 +45,6 @@
 
   let endTime = 0, lastFrame = 0, shownRatio = 1, saveAccum = 0;
   let fills = [];
-  let fitScale = 1;
 
   /* ---------- storage ---------- */
   function load() {
@@ -197,7 +196,7 @@
 
   slider.addEventListener('pointermove', (e) => {
     if (e.pointerId !== knob.id) return;
-    const dx = (e.clientX - knob.x) / fitScale; // screen px -> design px
+    const dx = e.clientX - knob.x;
     if (Math.abs(dx) >= 5) knob.moved = true;
     if (!knob.moved) return;
     knob.p = Math.max(0, Math.min(1, knob.start + dx / TRAVEL));
@@ -335,10 +334,14 @@
     $('iconPause').style.display = state.isRunning ? 'block' : 'none';
     const label = state.isRunning ? 'Pause'
       : state.runStatus === 'PAUSED' ? 'Resume'
-      : state.runStatus === 'COMPLETE' ? { focus: 'Start Focus', shortBreak: 'Start Break', longBreak: 'Long Break' }[nextMode()]
+      : state.runStatus === 'COMPLETE' ? 'Start Focus'
       : 'Start';
     $('startPauseText').textContent = label;
     startBtn.setAttribute('aria-label', label);
+
+    const offerBreak = state.mode === 'focus' && state.runStatus === 'COMPLETE';
+    $('breakBtn').hidden = !offerBreak;
+    if (offerBreak) $('breakText').textContent = `Take a ${MODES[nextMode()].name.toLowerCase()}`;
 
     $('muteBtn').classList.toggle('is-latched', state.muted);
     $('muteBtn').setAttribute('aria-pressed', state.muted);
@@ -380,15 +383,18 @@
     melody(reward);
     pulse($('dialContainer'), 'is-complete-pulse');
     if (reward) pulse(document.querySelector('.tracker-card'), 'is-celebrate');
-    announce(`${MODES[state.mode].name} complete!`);
+    announce(state.mode === 'focus'
+      ? 'Focus complete! Start another session or take a break.'
+      : `${MODES[state.mode].name} complete!`);
     render();
   }
 
-  function start() {
+  function start(silent) {
     unlockAudio();
-    click();
+    if (silent !== true) click();
+    // Start always means focus after something finishes. Breaks are opt-in.
     if (state.runStatus === 'COMPLETE') {
-      state.mode = nextMode();
+      state.mode = 'focus';
       state.totalMs = state.remainingMs = state.durations[state.mode] * 1000;
     }
     if (state.remainingMs <= 0) state.totalMs = state.remainingMs = state.durations[state.mode] * 1000;
@@ -515,6 +521,11 @@
   startBtn.addEventListener('click', () => (state.isRunning ? pause() : start()));
   $('resetBtn').addEventListener('click', () => reset());
   $('skipBtn').addEventListener('click', skip);
+  $('breakBtn').addEventListener('click', () => {
+    reset(nextMode());
+    start(true);
+    startBtn.focus(); // the break button hides itself, so keep keyboard focus nearby
+  });
 
   $('muteBtn').addEventListener('click', () => {
     state.muted = !state.muted;
@@ -534,7 +545,6 @@
     saveConfig();
     buildCapsules();
     renderTracker();
-    fitScreen(); // more than 6 sessions adds a second row
   }
   $('goalDownBtn').addEventListener('click', () => changeGoal(-1));
   $('goalUpBtn').addEventListener('click', () => changeGoal(1));
@@ -547,6 +557,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if ($('tourDialog').open) return; // no timer shortcuts during the tutorial
     const tag = document.activeElement.tagName;
     if (tag === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && tag !== 'BUTTON') {
@@ -556,43 +567,6 @@
       reset();
     }
   });
-
-  /* ---------- fit to screen (no scrolling on any ratio) ---------- */
-  const shell = document.querySelector('.app-shell');
-  const LAYOUTS = ['tall', 'wide', 'strip'];
-
-  function fitScreen() {
-    const availW = document.body.clientWidth;
-    const availH = document.body.clientHeight;
-    if (!availW || !availH) return;
-
-    // Try each layout at its natural size and keep the one that can be drawn largest.
-    shell.style.width = shell.style.height = '';
-    let best = null;
-    LAYOUTS.forEach((name) => {
-      shell.dataset.layout = name;
-      const w = shell.offsetWidth, h = shell.offsetHeight;
-      const scale = Math.min(availW / w, availH / h);
-      if (!best || scale > best.scale) best = { name, scale, w, h };
-    });
-
-    shell.dataset.layout = best.name;
-    fitScale = best.scale;
-    // Use a little of any spare room for breathing space between sections.
-    shell.style.width = `${Math.min(availW / fitScale, best.w * 1.08)}px`;
-    shell.style.height = `${Math.min(availH / fitScale, best.h * 1.15)}px`;
-    shell.style.setProperty('--fit', fitScale);
-  }
-
-  // An on-screen keyboard shrinks the page; don't shrink the whole app while typing.
-  let lastWidth = 0;
-  window.addEventListener('resize', () => {
-    const typing = document.activeElement === minInput || document.activeElement === secInput;
-    if (typing && window.innerWidth === lastWidth && matchMedia('(pointer: coarse)').matches) return;
-    lastWidth = window.innerWidth;
-    fitScreen();
-  });
-  [minInput, secInput].forEach((input) => input.addEventListener('blur', () => setTimeout(fitScreen, 250)));
 
   /* ---------- animation loop ---------- */
   function frame(now) {
@@ -627,8 +601,5 @@
   buildTicks();
   buildCapsules();
   render();
-  lastWidth = window.innerWidth;
-  fitScreen();
-  if (document.fonts) document.fonts.ready.then(fitScreen);
   requestAnimationFrame(frame);
 })();
