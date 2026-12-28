@@ -58,7 +58,10 @@
   function place() {
     const rect = targetRect(STEPS[index][0]);
     const vw = dialog.clientWidth, vh = dialog.clientHeight;
-    const w = card.offsetWidth, h = card.offsetHeight;
+    // Shrink the card on very small screens so it never needs to scroll.
+    const k = Math.min(1, (vh - 24) / card.offsetHeight, (vw - 24) / card.offsetWidth);
+    card.style.transform = `scale(${k})`;
+    const w = card.offsetWidth * k, h = card.offsetHeight * k;
     const pad = 8, gap = 14, edge = 12;
 
     if (!rect) {
@@ -94,12 +97,6 @@
     $('tourBack').style.visibility = index ? 'visible' : 'hidden';
     $('tourNextText').textContent = index === STEPS.length - 1 ? 'Done' : 'Next';
 
-    // Bring the highlighted control on screen, leaving room for the card.
-    const rect = targetRect(selectors);
-    if (rect) {
-      const room = (dialog.clientHeight - rect.height - card.offsetHeight - 14) / 2;
-      window.scrollBy({ top: rect.top - Math.max(16, room), behavior: 'instant' });
-    }
     place();
   }
 
@@ -126,5 +123,4 @@
     if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1); }
   });
   window.addEventListener('resize', reposition);
-  window.addEventListener('scroll', reposition, { passive: true });
 })();
