@@ -190,7 +190,8 @@
     e.preventDefault();
     unlockAudio();
     slider.setPointerCapture(e.pointerId);
-    Object.assign(knob, { id: e.pointerId, x: e.clientX, start: knob.p, moved: false });
+    Object.assign(knob, { id: e.pointerId, x: e.clientX, start: knob.p, moved: false,
+      scale: slider.getBoundingClientRect().width / slider.offsetWidth });
     slider.classList.add('is-dragging');
   });
 
@@ -199,7 +200,7 @@
     const dx = e.clientX - knob.x;
     if (Math.abs(dx) >= 5) knob.moved = true;
     if (!knob.moved) return;
-    knob.p = Math.max(0, Math.min(1, knob.start + dx / TRAVEL));
+    knob.p = Math.max(0, Math.min(1, knob.start + dx / (TRAVEL * knob.scale)));
     drawKnob();
   });
 
